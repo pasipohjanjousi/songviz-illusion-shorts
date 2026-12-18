@@ -863,6 +863,69 @@ def test_velvet_theme(song, feats, tmp_path):
     assert FrameRenderer(cfg, feats).overlays[0].msgs[0][1] == "SYSTEM ONLINE"      # cues beat the defaults
 
 
+def test_video_frames_loop_frame_exact(tmp_path):
+    """A looping clip read from frame 0 through several wraps (and after a mid-clip jump) gives clip frame i % n
+    exactly: no repeat or skip at the wrap (the fps filter adds a copy of the last frame at EOF)."""
+    from songviz.layers.background import VideoFrames
+    clip = tmp_path / "loop.mp4"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=30:duration=1",
+                    "-c:v", "libx264", "-crf", "0", "-pix_fmt", "yuv444p", str(clip)], check=True)
+    raw = subprocess.run([ffmpeg_exe(), "-v", "error", "-i", str(clip), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                         capture_output=True).stdout
+    truth = np.frombuffer(raw, np.uint8).reshape(-1, 64, 64, 3).astype(np.float32)
+    n = len(truth)
+    assert n == 30
+    v = VideoFrames(clip, 64, 64, 30, 0)
+    for i in list(range(0, 3 * n + 5)) + list(range(100, 140)):               # from 0 through wraps, then a jump
+        assert np.abs(v.frame(i).astype(np.float32) - truth[i % n]).mean() < 1.0, i
+
+
+def test_truenorth_theme(song, feats, tmp_path):
+    from songviz.layers.truenorth import COVERS, ICONS, Level
+    assert all(len(r) == 9 for ic in ICONS.values() for r in ic) and len(ICONS) == 9
+    Image.new("RGB", (64, 64), (40, 60, 120)).save(tmp_path / COVERS[1])
+    for k in (1, 6, 7, 8, 10):
+        audio = tmp_path / f"{k:02d} - T.wav"
+        audio.write_bytes(song[0].read_bytes())
+        for size in ((320, 180), (180, 320)):
+            bg = tmp_path / COVERS[1] if k == 1 else None                          # no cover: placeholder
+            cfg = Config(audio=audio, out=Path("u"), width=size[0], height=size[1], theme="truenorth", preset="circle",
+                         auto=0, title="T", bg=bg, timeline=False)
+            fr = FrameRenderer(cfg, feats)
+            assert type(fr.bg).__name__ == "Scene"
+            for i in (0, int(feats.beat_frames[3]), feats.n_frames - 1):
+                assert fr.render(i).size == size
+        lv = fr.bg.level
+        assert lv.km[0] == 1000 - 100 * (k - 1) and lv.km.min() >= 900 - 100 * (k - 1)    # 100 km per region
+        assert np.all(np.diff(lv.km) <= 0)                                           # only ever closer
+    assert lv.km[lv.finale] == 0 and lv.collected(0) == 9                            # region 10: 0 km on the drop
+    sc = fr.bg                                                                       # mosaic: blocky at 0, sharp mid-song
+    sq = Image.fromarray(np.random.default_rng(0).integers(0, 255, (64, 64, 3), np.uint8))
+    assert sc.mosaic(sq, 0).tobytes() != sq.tobytes() and sc.mosaic(sq, int(feats.n_frames / 2)).tobytes() == sq.tobytes()
+
+
+def test_encounters_theme(song, feats, tmp_path):
+    from songviz.layers.encounters import OBJECT, TITLES, gauge
+    assert set(OBJECT) == set(TITLES) and all(0 < x < 1 and 0 < y < 1 for x, y, _ in OBJECT.values())
+    Image.new("RGB", (64, 64), (40, 20, 90)).save(tmp_path / "cover.jpg")
+    for k in (1, 2, 4, 9, 12):
+        audio = tmp_path / f"{k:02d} - T.wav"
+        audio.write_bytes(song[0].read_bytes())
+        for size in ((320, 180), (180, 320)):
+            cfg = Config(audio=audio, out=Path("u"), width=size[0], height=size[1], theme="encounters", preset="circle",
+                         auto=0, title="T", bg=tmp_path / "cover.jpg" if k == 1 else None, timeline=False)
+            fr = FrameRenderer(cfg, feats)
+            assert type(fr.bg).__name__ == "Scene"
+            for i in (0, int(feats.beat_frames[3]), fr.bg.level.finale, feats.n_frames - 1):
+                assert fr.render(i).size == size
+        lv = fr.bg.level
+        assert lv.p[0] == 0 and np.all(np.diff(lv.p) >= 0) and lv.p[lv.finale] == 1     # gauge only moves forward
+        for i in range(0, feats.n_frames, 7):
+            assert len(gauge(lv, i, feats.fps)) == 5
+    assert not any(lv.on(feats.n_frames - 1, k) for k in range(6))                     # 12: the HUD is off at the end
+    assert np.all(np.diff(lv.off) >= 0)                                                # piece by piece, in order
+
+
 def test_keepup_short(song, feats, tmp_path):
     from songviz.layers.protocol import KeepUp
     wav = tmp_path / "07 - T.wav"

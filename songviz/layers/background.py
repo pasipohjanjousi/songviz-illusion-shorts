@@ -56,24 +56,37 @@ class VideoFrames:
             raise RuntimeError(f"can't read video background {self.path}")
         return int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3])
 
-    def _open(self, i):
+    def _open(self, j):
+        """Start reading at clip frame j. Output-side -ss is frame-accurate (input-side seeking landed a few frames
+        off: a visible jump at render-chunk starts); no -stream_loop (its wrap dropped/repeated a frame): the reader
+        reopens at frame 0 after exactly n_frames instead, so a seamless clip loops seamlessly. The wrap is counted,
+        never taken from EOF: read from frame 0, the fps filter appends a copy of the last frame (a repeat + skip)."""
         if self.proc:
             self.proc.kill()
-        start = (i / self.fps) % max(self.duration, 1e-3)
-        cmd = [ffmpeg_exe(), "-loglevel", "error", "-stream_loop", "-1", "-ss", f"{start:.3f}",
-               "-i", self.path, "-an", "-vf", self.vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+        n_frames = self.n_frames()
+        cmd = [ffmpeg_exe(), "-loglevel", "error", "-i", self.path, "-ss", f"{j / self.fps:.4f}",
+               "-an", "-vf", self.vf, "-frames:v", str(n_frames - j), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
         self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stdin=subprocess.DEVNULL)
         atexit.register(self.proc.kill)
-        self.next_i = i
+        self.next_i = j
+
+    def n_frames(self) -> int:
+        return max(1, int(round(self.duration * self.fps)))
 
     def frame(self, i) -> np.ndarray:
-        if self.next_i != i:
-            self._open(i)
+        n_frames = self.n_frames()
+        j = i % n_frames                                                  # the clip loops on its frame count
+        if self.next_i != j:
+            self._open(j)
         n = self.W * self.H * 3
         buf = self.proc.stdout.read(n)
-        if len(buf) != n:
-            raise RuntimeError(f"video background {self.path} ended unexpectedly")
-        self.next_i = i + 1
+        if len(buf) != n:                                                 # clip shorter than its duration says: wrap early
+            self._open(0)
+            buf = self.proc.stdout.read(n)
+            if len(buf) != n:
+                raise RuntimeError(f"video background {self.path} ended unexpectedly")
+            j = 0
+        self.next_i = j + 1 if j + 1 < n_frames else None                 # last frame: reopen at 0 next time
         return np.frombuffer(buf, np.uint8).reshape(self.H, self.W, 3)
 
 

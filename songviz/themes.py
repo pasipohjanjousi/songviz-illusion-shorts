@@ -276,6 +276,27 @@ def velvet(r, switches):
     r.overlays = [Hud(ctx, level)] + hook
 
 
+def truenorth(r, switches):
+    """TRUE NORTH (North Arrow): every song a region of a pixel hero's journey north (layers/truenorth.py): the
+    cover in its square, the distance and compass on the left, the inventory of acoustic voices on the right."""
+    from .layers.protocol import Song
+    from .layers.truenorth import Hud, Level, Scene, track_of
+    ctx, cfg = r.ctx, r.ctx.cfg
+    n = track_of(cfg.audio)
+    level = Level(ctx, Song(ctx, n), n)
+    r.bg = Scene(ctx, level, cfg.bg)
+    r.looks, r.look_of[:] = [([], [], 0.0)], 0
+    hook = [o for o in r.overlays if type(o).__name__ == "Caption"]                 # a Short's --caption stays on top
+    r.overlays = [Hud(ctx, level)] + hook
+
+
+def encounters(r, switches):
+    """ALIEN ENCOUNTERS (North Arrow, Space Velocity vol 2): every song a MISSION LOG on an 80s cockpit display
+    (layers/encounters.py): the cover as the window, one story gauge on the left, the call dots and signal right."""
+    from .layers.encounters import setup
+    setup(r)
+
+
 def keepup(r, switches):
     """KEEP UP (Shorts): the protocol display as a follow-along challenge, the ring and heart line kept, the
     board, words and set piece swapped for the move, the flashes and the count (layers/protocol.py KeepUp)."""
@@ -347,6 +368,16 @@ THEMES = {
         style={"trail": (0.5, 0.5), "beat_zoom": (0.0, 0.0), "rate": (1.0, 1.0), "auto": (0, 0)},
         calm_style={"trail": (0.5, 0.5), "beat_zoom": (0.0, 0.0), "rate": (1.0, 1.0), "auto": (0, 0)},
         set_pieces=velvet, bg_blur=0.0, bg_dim=1.0, colors="#ff50c8,#5ae6ff,#ffbe5a,#0a0616"),
+    "truenorth": Theme(
+        looks=["circle"], calm_looks=["circle"],
+        style={"trail": (0.5, 0.5), "beat_zoom": (0.0, 0.0), "rate": (1.0, 1.0), "auto": (0, 0)},
+        calm_style={"trail": (0.5, 0.5), "beat_zoom": (0.0, 0.0), "rate": (1.0, 1.0), "auto": (0, 0)},
+        set_pieces=truenorth, bg_blur=0.0, bg_dim=1.0, colors="#ffc846,#e13232,#3cc8be,#080a18"),
+    "encounters": Theme(
+        looks=["circle"], calm_looks=["circle"],
+        style={"trail": (0.5, 0.5), "beat_zoom": (0.0, 0.0), "rate": (1.0, 1.0), "auto": (0, 0)},
+        calm_style={"trail": (0.5, 0.5), "beat_zoom": (0.0, 0.0), "rate": (1.0, 1.0), "auto": (0, 0)},
+        set_pieces=encounters, decode_title=True, bg_blur=0.0, bg_dim=1.0, colors="#6effaa,#5adcff,#ff963c,#05061a"),
     "keepup": Theme(
         looks=["circle"], calm_looks=["circle"],
         style={"trail": (0.5, 0.6), "beat_zoom": (0.0, 0.0), "rate": (1.0, 1.0), "auto": (0, 0)},
