@@ -15,6 +15,11 @@ A normal visualizer clip gets ignored. These ask the viewer to do something, and
 | `songviz.route` | picks route A or B | the chosen route fills the screen; "comment A or B" is built in |
 | `songviz.chest` | picks one of three chests | all lids open; one lets a dragon out |
 
+<table><tr>
+<td align="center"><img src="docs/stare-test.gif" width="240" alt="Stare Test: a dot on an inverted photo, then grey, then the afterimage shows the real colours"><br><b>Stare Test</b><br>stare, then the grey screen shows the photo's real colours</td>
+<td align="center"><img src="docs/warp-test.gif" width="240" alt="Warp Test: a turning spiral that freezes on the drop and seems to turn the other way"><br><b>Warp Test</b><br>the spiral freezes on the drop and seems to turn back</td>
+</tr></table>
+
 ```bash
 python -m songviz.stare song.wav photo.jpg --drop 114.3 --out short.mp4 --payoff "almost there"
 python -m songviz.warp song.wav art.jpg --drop 64.5 --out short.mp4
