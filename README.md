@@ -38,8 +38,8 @@ The visuals react to the music:
 You need Python 3.10 or newer. ffmpeg is downloaded automatically by `imageio-ffmpeg`, so you don't have to install it yourself.
 
 ```bash
-git clone https://github.com/pasipohjanjousi/SongVisualizer.git
-cd SongVisualizer
+git clone https://github.com/pasipohjanjousi/songviz-illusion-shorts.git
+cd songviz-illusion-shorts
 python -m venv .venv
 # Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
